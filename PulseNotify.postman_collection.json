@@ -1,0 +1,307 @@
+{
+  "info": {
+    "name": "PulseNotify",
+    "description": "Flight price monitoring API — all assignment scenarios",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {"key": "base_url", "value": "http://localhost:8000"},
+    {"key": "access_token", "value": ""},
+    {"key": "admin_token", "value": ""},
+    {"key": "alert_id", "value": "1"}
+  ],
+  "item": [
+    {
+      "name": "1. Register User (Success)",
+      "request": {
+        "method": "POST",
+        "header": [{"key": "Content-Type", "value": "application/json"}],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"username\": \"alice\",\n  \"password\": \"securepass\",\n  \"email\": \"alice@example.com\"\n}"
+        },
+        "url": "{{base_url}}/api/auth/register/"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "if (pm.response.code === 201) {",
+              "    var json = pm.response.json();",
+              "    pm.collectionVariables.set('access_token', json.access);",
+              "    pm.test('Status 201', () => pm.response.to.have.status(201));",
+              "    pm.test('Has access token', () => pm.expect(json.access).to.be.a('string'));",
+              "    pm.test('Role is user', () => pm.expect(json.role).to.eql('user'));",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Register Duplicate Username (400)",
+      "request": {
+        "method": "POST",
+        "header": [{"key": "Content-Type", "value": "application/json"}],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"username\": \"alice\",\n  \"password\": \"securepass\",\n  \"email\": \"alice2@example.com\"\n}"
+        },
+        "url": "{{base_url}}/api/auth/register/"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": ["pm.test('Status 400', () => pm.response.to.have.status(400));"]
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Login User (Success)",
+      "request": {
+        "method": "POST",
+        "header": [{"key": "Content-Type", "value": "application/json"}],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"username\": \"alice\",\n  \"password\": \"securepass\"\n}"
+        },
+        "url": "{{base_url}}/api/auth/login/"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "if (pm.response.code === 200) {",
+              "    var json = pm.response.json();",
+              "    pm.collectionVariables.set('access_token', json.access);",
+              "    pm.test('Status 200', () => pm.response.to.have.status(200));",
+              "    pm.test('Has access token', () => pm.expect(json.access).to.be.a('string'));",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Login Invalid Credentials (401)",
+      "request": {
+        "method": "POST",
+        "header": [{"key": "Content-Type", "value": "application/json"}],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"username\": \"alice\",\n  \"password\": \"wrongpassword\"\n}"
+        },
+        "url": "{{base_url}}/api/auth/login/"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": ["pm.test('Status 401', () => pm.response.to.have.status(401));"]
+          }
+        }
+      ]
+    },
+    {
+      "name": "5. Create Price Alert (POST)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {"key": "Content-Type", "value": "application/json"},
+          {"key": "Authorization", "value": "Bearer {{access_token}}"}
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"origin\": \"DEL\",\n  \"destination\": \"BOM\",\n  \"threshold_price\": \"7000.00\"\n}"
+        },
+        "url": "{{base_url}}/api/alerts/"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "if (pm.response.code === 201) {",
+              "    var json = pm.response.json();",
+              "    pm.collectionVariables.set('alert_id', json.id);",
+              "    pm.test('Status 201', () => pm.response.to.have.status(201));",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "6. List User Alerts (GET)",
+      "request": {
+        "method": "GET",
+        "header": [{"key": "Authorization", "value": "Bearer {{access_token}}"}],
+        "url": "{{base_url}}/api/alerts/"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 200', () => pm.response.to.have.status(200));",
+              "pm.test('Returns array', () => pm.expect(pm.response.json()).to.be.an('array'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "7. Deactivate Alert (DELETE)",
+      "request": {
+        "method": "DELETE",
+        "header": [{"key": "Authorization", "value": "Bearer {{access_token}}"}],
+        "url": "{{base_url}}/api/alerts/{{alert_id}}/"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 200', () => pm.response.to.have.status(200));",
+              "pm.test('Status inactive', () => pm.expect(pm.response.json().status).to.eql('inactive'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "8. Deactivate Other User Alert (404)",
+      "request": {
+        "method": "DELETE",
+        "header": [{"key": "Authorization", "value": "Bearer {{access_token}}"}],
+        "url": "{{base_url}}/api/alerts/99999/"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": ["pm.test('Status 404', () => pm.response.to.have.status(404));"]
+          }
+        }
+      ]
+    },
+    {
+      "name": "9. Mock Price Feed Valid Route (200)",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{base_url}}/api/flights/price/?route=DEL-BOM",
+          "host": ["{{base_url}}"],
+          "path": ["api", "flights", "price", ""],
+          "query": [{"key": "route", "value": "DEL-BOM"}]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 200', () => pm.response.to.have.status(200));",
+              "var json = pm.response.json();",
+              "pm.test('Has route and price', () => {",
+              "    pm.expect(json.route).to.eql('DEL-BOM');",
+              "    pm.expect(json.price).to.be.a('number');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "10. Mock Price Feed Invalid Route (404)",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{base_url}}/api/flights/price/?route=XXX-YYY",
+          "host": ["{{base_url}}"],
+          "path": ["api", "flights", "price", ""],
+          "query": [{"key": "route", "value": "XXX-YYY"}]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": ["pm.test('Status 404', () => pm.response.to.have.status(404));"]
+          }
+        }
+      ]
+    },
+    {
+      "name": "11. Register Admin User",
+      "request": {
+        "method": "POST",
+        "header": [{"key": "Content-Type", "value": "application/json"}],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"username\": \"adminuser\",\n  \"password\": \"adminpass\",\n  \"email\": \"admin@example.com\"\n}"
+        },
+        "url": "{{base_url}}/api/auth/register/"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "if (pm.response.code === 201) {",
+              "    pm.collectionVariables.set('admin_token', pm.response.json().access);",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "12. Admin Summary as Regular User (403)",
+      "request": {
+        "method": "GET",
+        "header": [{"key": "Authorization", "value": "Bearer {{access_token}}"}],
+        "url": "{{base_url}}/api/admin/summary/"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": ["pm.test('Status 403', () => pm.response.to.have.status(403));"]
+          }
+        }
+      ]
+    },
+    {
+      "name": "13. Admin Summary as Admin (200)",
+      "request": {
+        "method": "GET",
+        "header": [{"key": "Authorization", "value": "Bearer {{admin_token}}"}],
+        "url": "{{base_url}}/api/admin/summary/",
+        "description": "Set adminuser profile role to 'admin' in DB before running this request."
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Status 200', () => pm.response.to.have.status(200));",
+              "var json = pm.response.json();",
+              "pm.test('Has summary fields', () => {",
+              "    pm.expect(json).to.have.property('total_alerts');",
+              "    pm.expect(json).to.have.property('active_alerts');",
+              "    pm.expect(json).to.have.property('triggered_alerts');",
+              "    pm.expect(json).to.have.property('total_notifications');",
+              "    pm.expect(json.top_routes).to.be.an('array');",
+              "});"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
